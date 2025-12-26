@@ -6,81 +6,128 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <meta name="theme-color" content="#2563eb">
-
 <link id="dynamic-favicon" rel="icon">
 <link rel="apple-touch-icon">
 
 <style>
+    * {
+  box-sizing: border-box;
+}
+
 body {
-    font-family: Inter, system-ui, sans-serif;
-    background: linear-gradient(135deg,#eef2ff,#f8fafc);
-    padding: 2rem;
+  font-family: Inter, system-ui, sans-serif;
+  background: linear-gradient(135deg, #eef2ff, #f8fafc);
+  padding: 1rem;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
+
 .container {
-    max-width: 1100px;
-    margin: auto;
-    background: white;
-    padding: 2rem;
-    border-radius: 1.25rem;
-    box-shadow: 0 20px 30px rgba(0,0,0,.08);
+  width: 100%;
+  max-width: 960px;
+  background: #ffffff;
+  padding: 2rem;
+  border-radius: 1.25rem;
+  box-shadow: 0 25px 40px rgba(0,0,0,.08);
 }
+
 h1 {
-    font-size: 2rem;
-    margin-bottom: .5rem;
+  font-size: 1.9rem;
+  margin-bottom: .25rem;
 }
+
 p {
-    color: #475569;
+  color: #475569;
+  margin-bottom: 1.25rem;
 }
+
+/* Upload Box */
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  border: 2px dashed #c7d2fe;
+  border-radius: 1rem;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+
+  background: #f8fafc;
+  transition: all .25s ease;
+  cursor: pointer;
+
+  max-width: 100%;
+  overflow: hidden;
+}
+
 input[type=file] {
-    margin: 1rem 0;
+  display: none;
 }
-.preview-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 1.25rem;
-    margin-top: 2rem;
+
+/* Buttons */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .75rem;
+  margin-top: 1.75rem;
 }
-.preview-item {
-    background: #f8fafc;
-    border-radius: 1rem;
-    padding: 1rem;
-    text-align: center;
-    box-shadow: inset 0 0 0 1px #e2e8f0;
-}
-.preview-item h4 {
-    margin: .3rem 0;
-}
-canvas {
-    background: white;
-    border-radius: .75rem;
-    margin: .5rem 0;
-    border: 1px solid #e5e7eb;
-}
-code {
-    font-size: .8rem;
-    color: #334155;
-}
+
 button {
-    background: linear-gradient(135deg,#2563eb,#7c3aed);
-    color: white;
-    border: none;
-    padding: .45rem .9rem;
-    border-radius: .5rem;
-    cursor: pointer;
-    margin-top: .4rem;
+  border: none;
+  padding: .65rem 1.1rem;
+  border-radius: .7rem;
+  font-size: .9rem;
+  cursor: pointer;
+  color: white;
+  background: linear-gradient(135deg,#2563eb,#7c3aed);
 }
+
 button.secondary {
-    background: #0f172a;
+  background: #0f172a;
 }
+
 button:hover {
-    opacity: .9;
+  opacity: .9;
 }
-.footer-actions {
-    margin-top: 2rem;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
+
+/* Preview Grid */
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1rem;
+  margin-top: 2rem;
 }
+
+.preview-item {
+  background: #f8fafc;
+  padding: 1rem;
+  border-radius: .9rem;
+  text-align: center;
+  box-shadow: inset 0 0 0 1px #e5e7eb;
+}
+
+.preview-item strong {
+  display: block;
+  margin-bottom: .25rem;
+}
+
+canvas {
+  max-width: 100%;
+  border-radius: .5rem;
+  background: white;
+  border: 1px solid #e5e7eb;
+  margin: .5rem 0;
+}
+
+code {
+  font-size: .75rem;
+  color: #334155;
+}
+
 </style>
 </head>
 
@@ -88,12 +135,19 @@ button:hover {
 
 <div class="container">
 <h1>Favicon & App Icon Generator</h1>
-<p>Upload any image and generate favicons, PWA icons & an ICO file.</p>
+<p>Drag & drop any image or click to upload.</p>
 
-<input type="file" accept="image/*" onchange="loadImage(event)">
+<label class="drop-zone" id="dropZone">
+  <strong>Drag & drop your image</strong>
+  <span>or click to upload</span>
+  <small>PNG, JPG, WEBP, SVG</small>
+  <input type="file" accept="image/*" id="fileInput">
+</label>
 
-<div class="footer-actions">
-    <button class="secondary" onclick="downloadICO()">⬇ Download favicon.ico</button>
+
+<div class="actions">
+    <button onclick="downloadICO()" class="secondary">⬇ Download favicon.ico</button>
+    <button onclick="downloadAll()">⬇ Download All PNGs</button>
 </div>
 
 <div class="preview-grid" id="previewGrid"></div>
@@ -103,10 +157,30 @@ button:hover {
 let sourceImage = new Image();
 let generated = {};
 
-function loadImage(e) {
-    const file = e.target.files[0];
-    if (!file) return;
+const dropZone = document.getElementById("dropZone");
+const fileInput = document.getElementById("fileInput");
 
+// dropZone.onclick = () => fileInput.click();
+
+dropZone.ondragover = e => {
+    e.preventDefault();
+    dropZone.classList.add("dragover");
+};
+
+dropZone.ondragleave = () =>
+    dropZone.classList.remove("dragover");
+
+dropZone.ondrop = e => {
+    e.preventDefault();
+    dropZone.classList.remove("dragover");
+    handleFile(e.dataTransfer.files[0]);
+};
+
+fileInput.onchange = e =>
+    handleFile(e.target.files[0]);
+
+function handleFile(file) {
+    if (!file || !file.type.startsWith("image")) return;
     const reader = new FileReader();
     reader.onload = ev => {
         sourceImage.onload = generateIcons;
@@ -120,46 +194,33 @@ function generateIcons() {
     grid.innerHTML = "";
     generated = {};
 
-    const sizes = [
-        { size: 16, name: "favicon-16x16.png" },
-        { size: 32, name: "favicon-32x32.png" },
-        { size: 48, name: "favicon-48x48.png" },
-        { size: 64, name: "favicon-64x64.png" },
-        { size: 128, name: "icon-128.png" },
-        { size: 180, name: "apple-touch-icon.png" },
-        { size: 192, name: "icon-192.png" },
-        { size: 512, name: "icon-512.png" }
-    ];
+    const sizes = [16,32,48,64,128,180,192,512];
 
-    sizes.forEach(item => {
+    sizes.forEach(size => {
         const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = item.size;
+        canvas.width = canvas.height = size;
+        canvas.getContext("2d").drawImage(sourceImage,0,0,size,size);
 
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(sourceImage, 0, 0, item.size, item.size);
+        const name = size === 180
+            ? "apple-touch-icon.png"
+            : `icon-${size}x${size}.png`;
 
-        generated[item.name] = canvas;
+        generated[name] = canvas;
 
-        if (item.size === 32) {
+        if (size === 32)
             document.getElementById("dynamic-favicon").href = canvas.toDataURL();
-        }
-        if (item.size === 180) {
-            document.querySelector('link[rel="apple-touch-icon"]').href =
-                canvas.toDataURL();
-        }
+        if (size === 180)
+            document.querySelector('link[rel="apple-touch-icon"]').href = canvas.toDataURL();
 
         const card = document.createElement("div");
         card.className = "preview-item";
         card.innerHTML = `
-            <h4>${item.size} × ${item.size}</h4>
-            <canvas width="${item.size}" height="${item.size}"></canvas>
-            <code>${item.name}</code><br>
-            <button onclick="download('${item.name}')">Download</button>
+            <strong>${size} × ${size}</strong>
+            <canvas width="${size}" height="${size}"></canvas>
+            <code>${name}</code><br>
+            <button onclick="download('${name}')">Download</button>
         `;
-
-        card.querySelector("canvas").getContext("2d")
-            .drawImage(canvas, 0, 0);
-
+        card.querySelector("canvas").getContext("2d").drawImage(canvas,0,0);
         grid.appendChild(card);
     });
 }
@@ -171,12 +232,15 @@ function download(name) {
     a.click();
 }
 
+function downloadAll() {
+    Object.keys(generated).forEach((name, i) => {
+        setTimeout(() => download(name), i * 150);
+    });
+}
+
 function downloadICO() {
-    const canvas = generated["favicon-32x32.png"];
-    if (!canvas) {
-        alert("Generate icons first!");
-        return;
-    }
+    const canvas = generated["icon-32x32.png"];
+    if (!canvas) return alert("Generate icons first");
     const a = document.createElement("a");
     a.download = "favicon.ico";
     a.href = canvas.toDataURL("image/png");
