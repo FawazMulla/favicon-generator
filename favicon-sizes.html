@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Favicon Generator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1d4ed8">
+
+<!-- These will be UPDATED dynamically -->
+<link id="dynamic-favicon" rel="icon" href="">
+<link rel="apple-touch-icon" href="">
+
+<style>
+body {
+    font-family: Inter, sans-serif;
+    max-width: 900px;
+    margin: auto;
+    padding: 2rem;
+    background: #f8fafc;
+}
+.container {
+    background: white;
+    padding: 2rem;
+    border-radius: 1rem;
+    box-shadow: 0 4px 6px rgba(0,0,0,.1);
+}
+.preview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px,1fr));
+    gap: 1rem;
+    margin-top: 2rem;
+}
+.preview-item {
+    background: #f1f5f9;
+    padding: 1rem;
+    border-radius: .5rem;
+    text-align: center;
+}
+canvas {
+    border: 2px solid #e2e8f0;
+    border-radius: .5rem;
+    margin: .5rem 0;
+}
+button {
+    background: linear-gradient(135deg,#1d4ed8,#7c3aed);
+    color: white;
+    border: none;
+    padding: .6rem 1.2rem;
+    border-radius: .5rem;
+    cursor: pointer;
+    margin: .4rem;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+<h1>Favicon Generator</h1>
+
+<p>Upload your <strong>favicon.ico</strong> and generate all sizes.</p>
+
+<input type="file" accept=".ico" onchange="loadICO(event)">
+
+<br>
+<button onclick="downloadAll()">⬇ Download ALL (PNG + ICO)</button>
+
+<div class="preview-grid" id="previewGrid"></div>
+</div>
+
+<!-- JSZip -->
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+<script>
+let sourceImage = new Image();
+let generatedCanvases = {};
+
+function loadICO(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = e => {
+        sourceImage.onload = generateFavicons;
+        sourceImage.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function generateFavicons() {
+    const grid = document.getElementById("previewGrid");
+    grid.innerHTML = "";
+    generatedCanvases = {};
+
+    const sizes = [
+        { size: 16, name: "favicon-16x16.png" },
+        { size: 32, name: "favicon-32x32.png" },
+        { size: 48, name: "favicon-48x48.png" },
+        { size: 180, name: "apple-touch-icon.png" },
+        { size: 192, name: "favicon-192.png" },
+        { size: 512, name: "favicon-512x512.png" }
+    ];
+
+    sizes.forEach(item => {
+        const canvas = document.createElement("canvas");
+        canvas.width = item.size;
+        canvas.height = item.size;
+
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(sourceImage, 0, 0, item.size, item.size);
+
+        generatedCanvases[item.name] = canvas;
+
+        // 🔹 Update live favicon (32x32)
+        if (item.size === 32) {
+            document.getElementById("dynamic-favicon").href =
+                canvas.toDataURL("image/png");
+        }
+
+        if (item.size === 180) {
+            document.querySelector('link[rel="apple-touch-icon"]').href =
+                canvas.toDataURL("image/png");
+        }
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "preview-item";
+        wrapper.innerHTML = `
+            <h4>${item.size}×${item.size}</h4>
+            <canvas width="${item.size}" height="${item.size}"></canvas>
+            <code>${item.name}</code><br>
+            <button onclick="downloadCanvas('${item.name}')">Download</button>
+        `;
+
+        wrapper.querySelector("canvas").getContext("2d")
+            .drawImage(canvas, 0, 0);
+
+        grid.appendChild(wrapper);
+    });
+}
+
+function downloadCanvas(name) {
+    const canvas = generatedCanvases[name];
+    const a = document.createElement("a");
+    a.download = name;
+    a.href = canvas.toDataURL("image/png");
+    a.click();
+}
+
+async function downloadAll() {
+    const zip = new JSZip();
+
+    // Add PNGs
+    for (const name in generatedCanvases) {
+        const canvas = generatedCanvases[name];
+        const blob = await (await fetch(canvas.toDataURL())).blob();
+        zip.file(name, blob);
+    }
+
+    // Create favicon.ico (from 32x32)
+    const icoCanvas = generatedCanvases["favicon-32x32.png"];
+    if (icoCanvas) {
+        const icoBlob = await (await fetch(icoCanvas.toDataURL("image/png"))).blob();
+        zip.file("favicon.ico", icoBlob);
+    }
+
+    const content = await zip.generateAsync({ type: "blob" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(content);
+    a.download = "favicons.zip";
+    a.click();
+}
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("service-worker.js");
+}
+</script>
+
+</body>
+</html>
